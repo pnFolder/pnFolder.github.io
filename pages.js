@@ -51,6 +51,8 @@ ${block('sim', `= Первый заход
   ${card('totp', '2FA', 'Код из приложения вторым шагом.')}
   ${card('messengers', 'Мессенджеры', 'Telegram, VK и Discord: привязка и подтверждение входа.')}
   ${card('protection', 'Защита', 'Пароли, капча, лимиты на IP, перезаходы.')}
+  ${card('screen', 'Экран входа', 'Этапы, фигуры, окна и полоса со временем.')}
+  ${card('migrate', 'Перенос', 'Аккаунты из BaronessAuth, AuthMe и других.')}
   ${card('limbo', 'Встроенный Limbo', 'Свой сервер входа без отдельной установки.')}
   ${card('network', 'Несколько прокси', 'Один аккаунт — одна игровая сессия на сеть.')}
 </div>
@@ -60,7 +62,7 @@ ${tip('Наведите курсор на настройку', 'В пример�
   lead: 'Два файла в plugins, перезапуск, и плагин сам создаёт все настройки.',
   html: `
 <div class="flow">
-  ${step('Положите файлы', '<code>pnAuth-…-universal-java17.jar</code> и подходящую <code>pnLibrary</code> в <code>plugins</code>.')}
+  ${step('Положите файлы', '<code>pnAuth-…-universal-java17.jar</code> и <code>pnLibrary 0.1.0-dev.14</code> в <code>plugins</code>. Нужна Java 17.')}
   ${step('Запустите сервер', 'pnAuth создаст папку <code>plugins/pnAuth</code> с файлами настроек.')}
   ${step('Проверьте', 'Выполните <code>/pnauth config</code>: плагин скажет, всё ли в порядке.', true)}
 </div>
@@ -117,6 +119,29 @@ ${SEC(D(PASS, 'login.timeout'))}.. | Кик | red | Время на вход в�
 <h2>Выход из аккаунта</h2>
 <p>После <code>/logout</code> игрока отключает, и он видит такой экран:</p>
 ${mc('Отключение', '<div class="head">Соединение потеряно</div>' + M(PASS, 'messages.logout.disconnect', '') , 'dc')}` },
+
+{ id: 'screen', group: 'Вход', title: 'Экран входа и полоса',
+  lead: 'Что видит игрок, пока не вошёл: сообщение в чате, крупный заголовок и полоса сверху.',
+  html: `
+<div class="flow">
+  ${step('Проверка', 'Плагин смотрит, есть ли аккаунт.')}
+  ${step('Пароль', 'Новичок придумывает пароль, остальные вводят свой.')}
+  ${step('Повтор', 'При регистрации пароль вводится ещё раз.')}
+  ${step('Игра', 'Приветствие и переход на сервер.', true)}
+</div>
+<h2>Вид полосы</h2>
+<table>
+<tr><th>style</th><th>Что показывает</th></tr>
+<tr><td><code>compact</code></td><td>Задание и оставшееся время: «Придумайте пароль [90 сек.]». Подсказки сменяются каждые <code>rotate-every</code>. Так по умолчанию.</td></tr>
+<tr><td><code>stages</code></td><td>Дорожка всех этапов входа.</td></tr>
+</table>
+<cfg f="login/screen.yml" p="interface.steps.bossbar" hl="interface.steps.bossbar.style,interface.steps.bossbar.rotate-every" cap="полоса"></cfg>
+<p>Посмотреть полосу, не выходя из игры: <code>/pnauth bar</code>. Фигуры: <code>/pnauth figures</code>.</p>
+<h2>Этапы и фигуры</h2>
+<cfg f="login/screen.yml" p="interface.steps" hl="interface.steps.enabled,interface.steps.figure,interface.steps.hurry-at,interface.steps.screen-title" cap="этапы"></cfg>
+<h2>Окна на новых клиентах</h2>
+<p>На 1.21.6 и новее пароль можно вводить в окне. Старые клиенты видят команды.</p>
+<cfg f="login/screen.yml" p="interface.dialogs" hl="interface.dialogs.enabled,interface.dialogs.fallback-to-commands" cap="окна"></cfg>` },
 
 { id: 'session', group: 'Вход', title: 'Вход по IP (без пароля)',
   lead: 'Игрок вышел и зашёл снова с того же адреса и того же клиента — пароль не нужен.',
@@ -317,6 +342,25 @@ ${tip('После /auth reload не должно быть ложных отка�
 <h2>Серверы</h2>
 <cfg f="config.yml" p="servers" hl="servers.auth,servers.backend" cap="куда попадает игрок"></cfg>` },
 
+{ id: 'migrate', group: 'Серверы', title: 'Перенос из других плагинов',
+  lead: 'Игроки не регистрируются заново: аккаунты и хеши паролей переносятся из старого плагина.',
+  html: `
+<div class="flow">
+  ${step('Копия', 'Сделайте копию старой базы.')}
+  ${step('Пробный прогон', '<code>--check</code> только считает, ничего не пишет.')}
+  ${step('Перенос', 'Та же команда без <code>--check</code>.')}
+  ${step('Проверка', '<code>/pnauth info &lt;ник&gt;</code> и вход старым паролем.', true)}
+</div>
+<h2>Собрать команду</h2>
+${block('command', `/auth migrate <плагин> <адрес> --check
+плагин: baronessauth | authme, limboauth, nlogin, jpremium, librelogin, tiauth, mcauth
+адрес: jdbc:sqlite:plugins/old/auth.db | jdbc:h2:file:..., jdbc:mysql://..., jdbc:postgresql://...`)}
+<p>Для базы на сервере после адреса добавьте имя пользователя и пароль. Tab подсказывает плагины, начало адреса и <code>--check</code>. Список плагинов с кнопками — просто <code>/auth migrate</code>.</p>
+${tip('Что переносится из BaronessAuth', 'Пароли, вход по лицензии и сведения о входах.')}
+<h2>Плагина нет в списке</h2>
+<p><code>/pnauth scout</code> осматривает незнакомую базу и помогает перенести аккаунты из неё.</p>
+${tip('Проверьте на копии', 'Перенос из BaronessAuth, JPremium и LibreLogin ещё не проверялся на настоящих базах. Сначала прогоните его на копии.', 'warn')}` },
+
 { id: 'commands', group: 'Справочник', title: 'Команды и права',
   lead: 'Что можно вызвать игроку и администратору.',
   html: `
@@ -329,6 +373,10 @@ ${tip('После /auth reload не должно быть ложных отка�
 <tr><td><code>/auth session on|off</code></td><td>Вход по IP для себя.</td></tr>
 <tr><td><code>/premium</code></td><td>Вход по лицензии.</td></tr>
 <tr><td><code>/totp</code></td><td>2FA.</td></tr>
+<tr><td><code>/status</code></td><td>Состояние своего аккаунта.</td></tr>
+<tr><td><code>/security</code></td><td>Защита своего аккаунта.</td></tr>
+<tr><td><code>/captcha</code></td><td>Ответ на проверку перед паролем.</td></tr>
+<tr><td><code>/auth notices</code></td><td>Какие уведомления получать от бота.</td></tr>
 </table>
 <h2>Частые вопросы</h2>
 ${block('cards', `Не хочу пароль каждый раз | /auth session on
@@ -346,6 +394,17 @@ ${block('cards', `Не хочу пароль каждый раз | /auth session
 <tr><td><code>/pnauth backup</code></td><td>Резервная копия базы.</td></tr>
 <tr><td><code>/pnauth limbo</code></td><td>Состояние встроенного сервера.</td></tr>
 <tr><td><code>/pnauth figures</code></td><td>Фигуры экрана входа.</td></tr>
+<tr><td><code>/pnauth bar</code></td><td>Показать себе полосу входа.</td></tr>
+<tr><td><code>/pnauth history &lt;ник&gt;</code></td><td>Журнал входов игрока.</td></tr>
+<tr><td><code>/pnauth freeze</code>, <code>unfreeze</code></td><td>Заморозить аккаунт и вернуть доступ.</td></tr>
+<tr><td><code>/pnauth sessionreset &lt;ник&gt;</code></td><td>Забыть вход по IP.</td></tr>
+<tr><td><code>/pnauth forcelogin</code>, <code>forceregister</code></td><td>Пустить или зарегистрировать игрока.</td></tr>
+<tr><td><code>/pnauth changepassword</code>, <code>unregister</code></td><td>Новый пароль или удаление аккаунта.</td></tr>
+<tr><td><code>/pnauth forcepremium &lt;ник&gt;</code></td><td>Вход по лицензии для игрока.</td></tr>
+<tr><td><code>/pnauth forcelink</code></td><td>Привязать мессенджер за игрока.</td></tr>
+<tr><td><code>/pnauth broadcast &lt;текст&gt;</code></td><td>Объявление всем.</td></tr>
+<tr><td><code>/auth migrate</code></td><td><a href="#/migrate">Перенос аккаунтов</a>.</td></tr>
+<tr><td><code>/pnauth downloads</code></td><td>Что скачано для встроенного сервера.</td></tr>
 <tr><td><code>/pnauth alerts</code></td><td>Включить или выключить свои оповещения.</td></tr>
 </table>
 <h2>Собрать команду</h2>

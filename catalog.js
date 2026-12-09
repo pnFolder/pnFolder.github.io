@@ -4,7 +4,7 @@
   const day = d => d.split('-').reverse().join('.');
   const channel = v => (/-(dev|alpha|beta|rc)\b/i.exec(v) || [0, 'stable'])[1].toLowerCase();
   const stage = v => `<span class="stage ${channel(v)}">${channel(v)}</span>`;
-  const latest = p => p.rel.find(r => r.v);
+  const latest = p => p.rel.find(r => r.v) || p.latest;
   const repo = p => 'https://github.com/pnFolder/' + p.id;
   window.SITE_PLUGINS = window.PLUGINS;
 
@@ -47,10 +47,10 @@
         const own = bound[0] && !claimed.has(bound[0][2]) ? bound[0][2] : '';
         if (own) claimed.add(own);
         return change(p, own && 'c-' + own, x.kind, x.title, x.extra || (bound.length === 1 ? text(p, bound[0][1]) : ''), bound);
-      }).join('') + `</ul><div class="commits"><b>Коммиты: ${r.items.length}</b><ul>${r.items.map(c => row(p, c, claimed)).join('')}</ul></div>`;
+      }).join('') + '</ul>' + (r.items.length ? `<div class="commits"><b>Коммиты: ${r.items.length}</b><ul>${r.items.map(c => row(p, c, claimed)).join('')}</ul></div>` : '');
     } else {
-      list = `<ul>${r.items.map(c => fromCommit(p, c)).join('')}</ul>`;
-      if (written && (written.story || written.warn)) list = `<div class="commits"><b>Коммиты: ${r.items.length}</b>${list}</div>`;
+      list = r.items.length ? `<ul>${r.items.map(c => fromCommit(p, c)).join('')}</ul>` : '';
+      if (list && written && (written.story || written.warn)) list = `<div class="commits"><b>Коммиты: ${r.items.length}</b>${list}</div>`;
     }
     const found = written && written.items.length ? written.counts : r.items.reduce((n, [s]) => { const t = typeOf(s); n[t] = (n[t] || 0) + 1; return n; }, {});
     const chips = Object.keys(TYPES).filter(k => found[k]).map(k => `<span class="kind ${k}">${TYPES[k]} <b>${found[k]}</b></span>`).join('')
@@ -61,14 +61,14 @@
     const head = `<header><h3 data-title="${esc(r.v || 'Готовится')}" data-date="${r.v ? day(r.date) : 'скоро'}">${r.v ? esc(r.v) : 'Следующая версия'}</h3>${r.v ? `<time class="when" datetime="${r.date}">(${day(r.date)})</time>` : ''}${badge}${link(id, 'Ссылка на эту версию')}`
       + `<time class="ago" datetime="${r.date}">${r.v ? ago(r.date) : 'последнее изменение ' + ago(r.date)}</time>${r.v && r.prev ? `<a class="get" href="${repo(p)}/compare/${esc(r.prev)}...v${esc(r.v)}" target="_blank" rel="noopener">Изменения в коде</a>` : ''}${r.v ? `<a class="get" href="${repo(p)}/releases/tag/v${esc(r.v)}" target="_blank" rel="noopener">Скачать</a>` : ''}</header>`;
     if (!r.v) return `<section id="next" data-stage="next" class="upcoming${r.items.length > 6 ? ' folded' : ''}">${head}<div class="summary">${chips}</div>${body}${r.items.length > 6 ? `<button type="button" class="btn unfold">Показать все изменения: ${r.items.length}</button>` : ''}</section>`;
-    const lead = written && written.lead || esc(clean(r.items[0][0]));
+    const lead = written && written.lead || (r.items.length ? esc(clean(r.items[0][0])) : '');
     return `<section id="${esc(id)}" data-stage="${channel(r.v)}" class="${newest ? 'newest' : ''}">${head}<p class="vlead">${lead}</p>`
       + `<div class="summary">${chips}<button class="vmore${newest ? ' open' : ''}" type="button" aria-expanded="${!!newest}">${newest ? 'Скрыть' : 'Подробнее'}</button></div>`
       + `<div class="vbody"${newest ? '' : ' hidden'}>${body}</div></section>`;
   }
   window.releaseCard = release;
   function changelog(p, limit) {
-    if (!p.rel.length) return '<p>Выпусков пока нет.</p>';
+    if (!p.rel.length) return '<p>Журнал ведётся заново: здесь появится следующая версия.</p>';
     const newest = latest(p);
     const used = [...new Set(p.rel.slice(0, limit).filter(r => r.v).map(r => channel(r.v)))];
     const chips = used.length > 1 ? '<div class="filters">' + ['', ...used].map((v, i) => `<button type="button" class="${i ? '' : 'on'}" data-stage-filter="${v}">${v || 'Все версии'}</button>`).join('') + '</div>' : '';
@@ -93,8 +93,8 @@
   };
   const featured = window.PLUGINS.slice(0, 2), rest = window.PLUGINS.slice(2);
   const filters = [['', 'Все'], ['Paper', 'Серверные'], ['Velocity', 'Для прокси']].map(([v, name], i) => `<button type="button" class="${i ? '' : 'on'}" data-filter="${v}">${name}</button>`).join('');
-  const feed = () => '<div class="feed">' + window.PLUGINS.filter(latest).sort((a, b) => latest(b).date.localeCompare(latest(a).date)).slice(0, 6)
-    .map(p => { const r = latest(p); return `<a href="${esc(releaseHref(p, r))}"><b>${esc(p.id)}</b><code>${esc(r.v)}</code><span>${esc(clean(r.items[0][0]))}</span><time datetime="${r.date}">${day(r.date)}</time></a>`; }).join('') + '</div>';
+  const feed = () => '<div class="feed">' + window.PLUGINS.filter(p => p.rel.some(r => r.v)).sort((a, b) => latest(b).date.localeCompare(latest(a).date)).slice(0, 6)
+    .map(p => { const r = latest(p); return `<a href="${esc(releaseHref(p, r))}"><b>${esc(p.id)}</b><code>${esc(r.v)}</code><span>${esc(r.items.length ? clean(r.items[0][0]) : (r.notes || '').split('\n')[0])}</span><time datetime="${r.date}">${day(r.date)}</time></a>`; }).join('') + '</div>';
   PAGES.push({ id: 'plugins', plugin: null, section: 'home', group: 'Каталог', title: 'Плагины', lead: 'Каталог плагинов pnFolder и свежие выпуски.', hero: true,
     html: `<div class="hero"><h1>Плагины pnFolder<br><span>для серверов Minecraft</span></h1><p class="lead">Вход, кланы, аукцион, кейсы и модерация на одной общей библиотеке. Выберите плагин: что умеет, как поставить и что нового.</p>`
       + `<button type="button" class="herofind" data-find>Найти настройку или команду<kbd>Ctrl K</kbd></button></div>`
