@@ -351,3 +351,7 @@ html[data-theme=dark] .dev { --s:#a78bfa; } html[data-theme=dark] .alpha { --s:#
 .flips { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:18px 0; } .flip { min-height:92px; padding:12px 14px; border:1px solid var(--line2); border-radius:12px; background:var(--bg); color:var(--ink); font-size:14px; font-weight:550; cursor:pointer; } .flip.on { border-color:var(--accent); background:var(--soft); font-weight:400; animation:turn .3s ease; } @keyframes turn { from { transform:rotateY(70deg); } }
 .mgrid > div { display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px; } .mgrid b { text-align:right; font-weight:550; } .mgrid .yes { color:var(--good); } .mgrid .no { color:var(--bad); }
 @media (max-width:620px) { .draw text { font-size:18px; } .draw .label { font-size:15px; } }
+
+/* ---------- линия оглавления ---------- */
+aside.toc a { padding-left:12px; border-left:2px solid var(--line); } aside.toc a.sub { padding-left:24px; } aside.toc a.on { border-left-color:var(--accent); }
+.log::before { background:var(--line2); width:2px; left:5.5px; }

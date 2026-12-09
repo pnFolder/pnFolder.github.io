@@ -256,11 +256,13 @@
     const box = document.getElementById('toc'); box.replaceChildren();
     const heads = [...main.querySelectorAll('h2, h3')].filter(h => !h.closest('.rows, .notes')).slice(0, 40);
     if (spy) spy.disconnect();
-    if (heads.length < 2) return;
+    // Версия в журнале видна справа, даже когда она одна.
+    if (heads.length < 2 && !heads.some(h => h.dataset.date)) return;
     box.append(el('b', null, 'На этой странице'));
     const links = heads.map((h, i) => { h.dataset.i = i; const a = el('a', h.tagName === 'H3' ? 'sub' : '', h.dataset.title || h.textContent); a.href = '#'; a.onclick = e => { e.preventDefault(); h.scrollIntoView({ behavior: 'smooth' }); }; if (h.dataset.date) { a.classList.add('dated'); a.append(el('small', null, '(' + h.dataset.date + ')')); } box.append(a); return a; });
     spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { links.forEach(a => a.classList.remove('on')); links[+e.target.dataset.i].classList.add('on'); } }), { rootMargin: '-80px 0px -70% 0px' });
     heads.forEach(h => spy.observe(h));
+    links[0].classList.add('on');
   }
   /* ---------- ссылки на заголовки, настройки и версии ---------- */
   function anchors(main) {
