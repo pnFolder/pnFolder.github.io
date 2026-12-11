@@ -96,7 +96,7 @@
     const html = (n ? MiniMessage.lines(n) : ['нет сообщения']).join('\n').replace(/\{(\w+)\}/g, (a, k) => (k in vars ? vars[k] : a))
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&lt;(\/?)(b|i|u|s|code|blockquote)&gt;/g, '<$1$2>');
     body.innerHTML = html; body.querySelectorAll('blockquote').forEach(b => { b.style.cssText = 'margin:6px 0;padding:2px 0 2px 10px;border-left:3px solid #229ed9;color:inherit'; });
-    body.querySelectorAll('code').forEach(c => { c.style.cssText = 'font-family:ui-monospace,monospace;background:var(--code);padding:0 5px;border-radius:5px'; });
+    body.querySelectorAll('code').forEach(c => { c.style.cssText = 'font-family:var(--mono);background:var(--code);padding:0 5px;border-radius:5px'; });
     bub.append(body);
     const btns = (node.getAttribute('btn') || '').split(',').filter(Boolean);
     if (btns.length) { const row = el('div', 'btns'); btns.forEach(b => { const x = t.byPath.get(b); row.append(el('span', null, x ? MiniMessage.unquote(x.head) : b)); }); bub.append(row); }
@@ -182,42 +182,95 @@
       + `<h2>Файлы</h2><table><tr><th>Файл</th><th>Что внутри</th><th>Настроек</th></tr>` + settingsRows.map(r => `<tr><td><a href="#/${slug(r.file)}"><code>${esc(r.file)}</code></a></td><td>${esc(r.description)}</td><td>${r.settings}${r.texts ? ' и ' + r.texts + ' текстов' : ''}</td></tr>`).join('') + `</table>` });
 
   /* ---------- поиск по документации и настройкам (Ctrl K) ---------- */
+  // Ищет по страницам, разделам и настройкам. Понимает ё/е, окончания слов, раскладку (ghbdtn = привет), подсвечивает совпадения, помнит недавние запросы.
+  const norm = s => s.toLowerCase().replace(/ё/g, 'е');
+  const stem = w => w.length > 4 ? w.replace(/(ами|ями|ого|его|ому|ему|ых|их|ый|ий|ой|ая|яя|ое|ее|ые|ие|ую|юю|ов|ев|ей|ам|ям|ах|ях|ом|ем|ым|им|а|я|ы|и|у|ю|е|о|ь)$/, '') : w;
+  const EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`", RU = 'йцукенгшщзхъфывапролджэячсмитьбюё';
+  const flip = s => [...s].map(c => { let i = EN.indexOf(c); if (i >= 0) return RU[i]; i = RU.indexOf(c); return i >= 0 ? EN[i] : c; }).join('');
+  const plain = h => h.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim();
+  const KIND = { page: 'Страница', head: 'Раздел', set: 'Настройка' };
   let entries;
   function buildIndex() {
-    entries = PAGES.filter(p => !p.id.startsWith('cfg-')).map(p => ({ kind: 'page', id: p.id, title: p.title, sub: (p.plugin ? p.plugin + ' · ' : '') + (p.lead || ''), hay: (p.title + ' ' + (p.lead || '') + ' ' + p.html.replace(/<[^>]+>/g, ' ')).toLowerCase() }));
+    entries = [];
+    for (const p of PAGES.filter(p => !p.id.startsWith('cfg-'))) {
+      const text = plain(p.html), where = (p.plugin ? p.plugin + ' · ' : '') + p.group;
+      entries.push({ kind: 'page', id: p.id, title: p.title, sub: p.lead || '', where, text, hay: norm(p.title + ' ' + (p.lead || '') + ' ' + text) });
+      const re = /<h([23])([^>]*)>([\s\S]*?)<\/h\1>/g; let m;
+      while ((m = re.exec(p.html))) {
+        const t = plain(m[3]); if (!t) continue;
+        const own = /id="([^"]+)"/.exec(m[2]);
+        entries.push({ kind: 'head', id: p.id, anchor: own ? own[1] : 'h-' + t.toLowerCase().replace(/[^a-zа-яё0-9]+/g, '-').replace(/^-|-$/g, ''), title: t, sub: '', where: p.title, text: '', hay: norm(t + ' ' + p.title) });
+      }
+    }
+    for (const p of PAGES) {
+      const re = /<(?:details|div) class="apim[^"]*" id="([^"]+)" data-cls="([^"]*)" data-name="([^"]*)" data-sig="([^"]*)"/g; let m;
+      const un = x => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+      while ((m = re.exec(p.html))) entries.push({ kind: 'head', id: p.id, anchor: m[1], title: un(m[4]), sub: '', where: p.title + ' · ' + m[2], text: '', hay: norm(un(m[4]) + ' ' + m[3] + ' ' + m[2] + ' ' + p.title) });
+    }
     for (const file of Object.keys(window.PNAUTH_DEFAULTS)) {
-      const t = tree(file), byPath = t.byPath;
-      for (const n of t.leaves) entries.push({ kind: 'set', id: slug(file), file, path: n.path, title: n.path, sub: describe(n, null).split('\n')[0], hay: (n.path + ' ' + n.comment.join(' ') + (n.kind === 'scalar' ? ' ' + n.head : '')).toLowerCase() });
+      const t = tree(file);
+      for (const n of t.leaves) entries.push({ kind: 'set', id: slug(file), file, anchor: n.path, title: n.path, sub: describe(n, null).split('\n')[0], where: file, text: '', hay: norm(n.path + ' ' + n.comment.join(' ') + (n.kind === 'scalar' ? ' ' + n.head : '')) });
     }
   }
   const pal = document.getElementById('pal'), pq = document.getElementById('pq'), resBox = document.getElementById('res');
   let hits = [], sel = 0;
-  function search() {
-    const words = pq.value.toLowerCase().split(/\s+/).filter(Boolean); resBox.replaceChildren();
-    if (!words.length) { hits = entries.filter(e => e.kind === 'page').slice(0, 12); }
-    else {
-      hits = entries.map(e => { if (!words.every(w => e.hay.includes(w))) return null; let sc = 0; for (const w of words) { if (e.title.toLowerCase() === w) sc += 50; else if (e.title.toLowerCase().includes(w)) sc += 20; if (e.kind === 'page') sc += 10; } return { e, sc }; })
-        .filter(Boolean).sort((a, b) => b.sc - a.sc).slice(0, 40).map(x => x.e);
+  const recent = () => { try { return JSON.parse(localStorage.getItem('recent') || '[]'); } catch (e) { return []; } };
+  const remember = q => { q = q.trim(); if (q.length < 2) return; localStorage.setItem('recent', JSON.stringify([q, ...recent().filter(x => x !== q)].slice(0, 6))); };
+  function mark(text, words) {
+    const f = document.createDocumentFragment(), low = norm(text); let i = 0;
+    const re = new RegExp('(' + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'g'); let m;
+    while ((m = re.exec(low))) { if (m.index > i) f.append(text.slice(i, m.index)); f.append(el('mark', null, text.slice(m.index, m.index + m[0].length))); i = m.index + m[0].length; if (!m[0]) re.lastIndex++; }
+    f.append(text.slice(i)); return f;
+  }
+  function run(q) {
+    const words = norm(q).split(/\s+/).filter(Boolean).map(stem);
+    const out = [];
+    for (const e of entries) {
+      if (!words.every(w => e.hay.includes(w))) continue;
+      const ti = norm(e.title); let sc = { page: 10, head: 6, set: 0 }[e.kind];
+      for (const w of words) { if (ti === w) sc += 50; else if (ti.startsWith(w)) sc += 30; else if (ti.includes(w)) sc += 20; else if (norm(e.sub).includes(w)) sc += 5; }
+      out.push({ e, sc });
     }
-    sel = 0;
+    return { words, list: out.sort((a, b) => b.sc - a.sc).slice(0, 40).map(x => x.e) };
+  }
+  function search() {
+    resBox.replaceChildren(); sel = 0;
+    const q = pq.value.trim();
+    let words = [], note = '';
+    if (!q) {
+      const rc = recent();
+      if (rc.length) { resBox.append(el('p', 'grp', 'Недавние запросы')); rc.forEach(r => { const a = el('a', 'rec', r); a.href = '#'; a.onclick = ev => { ev.preventDefault(); pq.value = r; search(); pq.focus(); }; resBox.append(a); }); }
+      resBox.append(el('p', 'grp', 'Страницы'));
+      hits = entries.filter(e => e.kind === 'page').slice(0, 12);
+    } else {
+      let r = run(q);
+      if (!r.list.length) { const f = flip(q); if (f !== q) { const r2 = run(f); if (r2.list.length) { r = r2; note = 'Раскладка исправлена: ' + f; } } }
+      hits = r.list; words = r.words;
+    }
+    if (note) resBox.append(el('p', 'grp', note));
     hits.forEach((h, i) => {
-      const a = el('a', i === 0 ? 'on' : ''); a.href = '#/' + h.id + (h.path ? ':' + h.path : '');
-      a.append(el('b', null, h.title), el('span', null, (h.kind === 'set' ? h.file + ' · ' : '') + h.sub.slice(0, 140))); a.onclick = () => close(); resBox.append(a);
+      const a = el('a', i === 0 ? 'on' : ''); a.href = '#/' + h.id + (h.anchor ? ':' + h.anchor : '');
+      const t = el('b'), tt = el('span'); tt.append(words.length ? mark(h.title, words) : h.title); t.append(tt, el('i', 'k ' + h.kind, KIND[h.kind]));
+      let sub = h.sub; if (h.kind === 'page' && words.length) { const k = norm(h.text).indexOf(words[0]); if (k > 0 && !norm(h.sub).includes(words[0])) sub = '…' + h.text.slice(Math.max(0, k - 50), k + 90) + '…'; }
+      const s = el('span'); if (h.kind !== 'set') s.append(el('em', null, h.where));
+      const line = sub.slice(0, 150); s.append((h.kind === 'page' ? '' : h.kind === 'set' ? h.file + ' · ' : '') , words.length ? mark(line, words) : line);
+      a.append(t, s); a.onclick = () => { remember(pq.value); close(); }; resBox.append(a);
     });
-    if (!hits.length) resBox.append(el('p', 'none', 'Ничего не найдено. Попробуйте другое слово.'));
+    if (q && !hits.length) resBox.append(el('p', 'none', 'Ничего не найдено. Попробуйте другое слово или часть названия.'));
+    if (q) resBox.append(el('p', 'cnt', 'Найдено: ' + hits.length + (hits.length === 40 ? '+' : '') + '  ·  ↑↓ выбор  ·  Enter открыть  ·  Esc закрыть'));
   }
   const open = () => { if (!entries) buildIndex(); pal.hidden = false; pq.value = ''; search(); pq.focus(); };
   const close = () => { pal.hidden = true; };
   document.getElementById('open').onclick = open; pq.addEventListener('input', search);
   pal.addEventListener('mousedown', e => { if (e.target === pal) close(); });
   pq.addEventListener('keydown', e => {
-    const items = [...resBox.querySelectorAll('a')];
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, Math.min(items.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); items.forEach((x, i) => x.classList.toggle('on', i === sel)); items[sel] && items[sel].scrollIntoView({ block: 'nearest' }); }
-    else if (e.key === 'Enter' && items[sel]) { items[sel].click(); location.hash = items[sel].getAttribute('href'); }
+    const items = [...resBox.querySelectorAll('a:not(.rec)')];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % (items.length || 1); items.forEach((x, i) => x.classList.toggle('on', i === sel)); items[sel] && items[sel].scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'Enter' && items[sel]) { const h = items[sel].getAttribute('href'); remember(pq.value); close(); location.hash = h; }
     else if (e.key === 'Escape') close();
   });
   document.addEventListener('keydown', e => {
-    if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !/input|textarea/i.test(document.activeElement.tagName))) { e.preventDefault(); open(); }
+    if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !/input|textarea/i.test(document.activeElement.tagName))) { e.preventDefault(); pal.hidden ? open() : close(); }
     else if (e.key === 'Escape' && !pal.hidden) close();
   });
   document.addEventListener('click', e => { const c = e.target.closest('[data-copy]'); if (c) { navigator.clipboard.writeText(c.dataset.copy); c.classList.add('copied'); setTimeout(() => c.classList.remove('copied'), 900); } });
@@ -243,23 +296,56 @@
     sw.append(btn, menu); box.append(sw);
     if (!pl) { document.querySelector('.wrap').classList.add('wide'); box.append(el('h4', null, 'Плагины')); window.SITE_PLUGINS.forEach(x => { const a = el('a', null, x.id); a.href = entry(x); box.append(a); }); return; }
     const pages = PAGES.filter(p => meta(p).plugin === pl.id);
-    for (const g of [...new Set(pages.map(p => p.group))]) {
-      const items = pages.filter(p => p.group === g), mk = p => { const a = el('a', p.id === cur.id ? 'on' : '', p.nav || p.title); a.href = '#/' + p.id; return a; };
-      if (g === 'Все настройки') { const det = el('details', 'grp'), sum = el('summary', null, g); det.open = items.some(p => p.id === cur.id); det.append(sum); items.forEach(p => det.append(mk(p))); box.append(det); continue; }
-      if (g !== pl.id) box.append(el('h4', null, g));
-      items.forEach(p => box.append(mk(p)));
+    // Дерево меню: группа может содержать страницы и другие группы любой глубины.
+    // Путь страницы: p.group вида «Работа / Настройка», либо правила SECTIONS для страниц группы «Документация».
+    const SECTIONS = [[['Начало'], /выглядит|возможност|требован|установк/i], [['Работа'], /команд/i], [['Работа', 'Настройка'], /настроить|настройк/i], [['Разработчикам'], /api/i], [['Справка'], /диагностик|ограничен/i]];
+    const pathOf = p => { if (p.group === 'Документация') { const s = SECTIONS.find(x => x[1].test(p.nav || p.title)); if (s) return s[0]; } return String(p.group).split(/\s*\/\s*/); };
+    const root = { kids: [] };
+    pages.forEach(p => { let n = root; pathOf(p).forEach((name, i, all) => { let k = n.kids.find(x => x.name === name); if (!k) { k = { name, kids: [], path: all.slice(0, i + 1).join('/') }; n.kids.push(k); } n = k; }); n.kids.push({ page: p }); });
+    const rank = n => { const i = SECTIONS.findIndex(x => x[0][0] === n.name); return n.name === pl.id ? -1 : i < 0 ? 99 : i; };
+    root.kids = root.kids.map((n, i) => [n, i]).sort((p, q) => (rank(p[0]) - rank(q[0])) || p[1] - q[1]).map(x => x[0]);
+    const count = n => n.page ? 1 : n.kids.reduce((s, k) => s + count(k), 0);
+    const has = n => n.page ? n.page.id === cur.id : n.kids.some(has);
+    const mk = p => { const a = el('a', p.id === cur.id ? 'on' : '', p.nav || p.title); a.href = '#/' + p.id; return a; };
+    const HOME = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10"/></svg>';
+    const GI = { 'Начало': '<path d="M5 4v16M5 5h11l-2 4 2 4H5"/>', 'Работа': '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', 'Разработчикам': '<path d="m9 8-4 4 4 4M15 8l4 4-4 4"/>', 'Справка': '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>', 'Настройка': '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>', 'История': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', _: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' };
+    const draw = (n, host, depth) => {
+      const kids = [...n.kids.filter(k => k.page), ...n.kids.filter(k => !k.page)];
+      for (const k of kids) {
+        if (k.page) { host.append(mk(k.page)); continue; }
+        if (k.name === 'Все настройки') { const det = el('details', 'grp'); det.open = has(k); det.append(el('summary', null, k.name)); k.kids.forEach(x => x.page && det.append(mk(x.page))); host.append(det); continue; }
+        const key = 'ngrp:' + k.path, grp = el('details', 'ngrp' + (depth ? ' sub' : '')), sum = el('summary'), list = el('div', 'nlist');
+        const gi = el('i', 'gi'); gi.innerHTML = '<svg viewBox="0 0 24 24" width="' + (depth ? 13 : 17) + '" height="' + (depth ? 13 : 17) + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (GI[k.name] || GI._) + '</svg>';
+        sum.append(gi, el('span', 'gt', k.name));
+        grp.open = has(k) || localStorage.getItem(key) !== '0';
+        grp.addEventListener('toggle', () => localStorage.setItem(key, grp.open ? '1' : '0'));
+        grp.append(sum, list); host.append(grp); draw(k, list, depth + 1);
+      }
+    };
+    for (const k of root.kids) {
+      if (k.name === pl.id) { k.kids.forEach(x => { if (!x.page) return; const a = mk(x.page); a.classList.add('ov'); a.insertAdjacentHTML('afterbegin', HOME); box.append(a); }); continue; }
+      draw({ kids: [k] }, box, 0);
     }
   }
   document.addEventListener('click', e => { const sw = document.querySelector('.plsw'); if (sw && !sw.contains(e.target)) { sw.querySelector('.plmenu').hidden = true; sw.classList.remove('open'); } });
+  const TOC_REST = 'Прочее';
+  const TOC_GROUPS = [['Действия', /действи|клик|торговл|команд|право/i], ['Внешний вид', /голограмм|стойк|скин|внешн|имя|ник|размер|поз[аы]/i], ['Поведение', /видимост|слежен|флаг|поведен|движен|гравитац/i]];
   let spy;
   function toc(main) {
-    const box = document.getElementById('toc'); box.replaceChildren();
+    const box = document.getElementById('toc'); box.replaceChildren(); box.classList.remove('has');
     const heads = [...main.querySelectorAll('h2, h3')].filter(h => !h.closest('.rows, .notes')).slice(0, 40);
     if (spy) spy.disconnect();
     // Версия в журнале видна справа, даже когда она одна.
     if (heads.length < 2 && !heads.some(h => h.dataset.date)) return;
     box.append(el('b', null, 'На этой странице'));
+    box.classList.add('has');
     const links = heads.map((h, i) => { h.dataset.i = i; const a = el('a', h.tagName === 'H3' ? 'sub' : '', h.dataset.title || h.textContent); a.href = '#'; a.onclick = e => { e.preventDefault(); h.scrollIntoView({ behavior: 'smooth' }); }; if (h.dataset.date) { a.classList.add('dated'); a.append(el('small', null, '(' + h.dataset.date + ')')); } box.append(a); return a; });
+    // Длинный плоский список делим на группы по смыслу (правила в коде, TOC_GROUPS).
+    if (heads.length >= 5 && heads.every(h => h.tagName === heads[0].tagName) && !heads.some(h => h.dataset.date)) {
+      const order = [], by = {};
+      links.forEach(a => { const g = (TOC_GROUPS.find(r => r[1].test(a.textContent)) || [TOC_REST])[0]; if (!by[g]) { by[g] = []; order.push(g); } by[g].push(a); });
+      if (order.length > 1) { links.forEach(a => a.remove()); order.forEach(g => { const t = el('div', 'tg', g); box.append(t); by[g].forEach(a => box.append(a)); }); }
+    }
     spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { links.forEach(a => a.classList.remove('on')); links[+e.target.dataset.i].classList.add('on'); } }), { rootMargin: '-80px 0px -70% 0px' });
     heads.forEach(h => spy.observe(h));
     links[0].classList.add('on');
@@ -318,7 +404,13 @@
     enhance(main);
     window.enhanceBlocks(main);
     const same = PAGES.filter(q => sameCtx(q, p)), i = same.indexOf(p), prev = same[i - 1], next = same[i + 1], row = el('div', 'next');
-    const link = (q, label) => { if (!q) return el('span'); const a = el('a'); a.href = '#/' + q.id; a.append(el('small', null, label), q.title); return a; };
+    const link = (q, label) => {
+      if (!q) return el('span');
+      const back = label[0] === '←', a = el('a', back ? 'np-prev' : 'np-next'); a.href = '#/' + q.id;
+      const ar = el('span', 'np-ar'); ar.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + (back ? 'M19 12H5m6-6-6 6 6 6' : 'M5 12h14m-6-6 6 6-6 6') + '"/></svg>';
+      const tx = el('span', 'np-tx'); tx.append(el('small', null, back ? 'Предыдущая' : 'Следующая'), el('b', null, q.title));
+      a.append(...(back ? [ar, tx] : [tx, ar])); return a;
+    };
     row.append(link(prev, '← Назад'), link(next, 'Дальше →')); main.append(row);
     nav(); toc(main); document.title = p.title + ' — ' + (meta(p).plugin || 'pnFolder');
     anchors(main, p);
@@ -336,7 +428,12 @@
     a.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">' + (ICONS[l.name] || '') + '</svg>'; ln.append(a);
   });
   document.getElementById('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('theme', t); };
-  document.getElementById('burger').onclick = e => { e.stopPropagation(); document.body.classList.toggle('menu'); };
+  const burger = document.getElementById('burger');
+  if (localStorage.getItem('navoff') === '1') document.body.classList.add('navoff');
+  burger.onclick = e => { e.stopPropagation(); if (innerWidth > 860) { const off = document.body.classList.toggle('navoff'); localStorage.setItem('navoff', off ? '1' : '0'); burger.title = off ? 'Показать меню' : 'Скрыть меню'; } else document.body.classList.toggle('menu'); };
+  burger.title = 'Скрыть меню';
+  document.getElementById('navfold').onclick = () => burger.click();
+  document.addEventListener('keydown', e => { if (e.key === '[' && !/INPUT|TEXTAREA/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey) burger.click(); });
   document.addEventListener('click', e => { if (!e.target.closest('aside.nav') || e.target.closest('a')) document.body.classList.remove('menu'); });
   addEventListener('hashchange', render); render();
 })();
