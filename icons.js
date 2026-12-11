@@ -10,6 +10,7 @@
     pnCases: '<path d="m4 8 8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>',
     pnChat: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
     pnMarket: '<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-6h6v6"/>',
+    pnNpcs: '<circle cx="12" cy="7" r="3"/><path d="M6 21v-4a6 6 0 0 1 12 0v4"/>',
     pnRelics: '<path d="M6 4h12l3 5-9 11L3 9zM3 9h18"/>',
     pnRelog: '<path d="m5 5 11 11M19 5 8 16M5 19l4-4M19 19l-4-4"/>',
     pnRtp: '<circle cx="12" cy="12" r="8"/><path d="m15 9-2 4-4 2 2-4z"/>',
