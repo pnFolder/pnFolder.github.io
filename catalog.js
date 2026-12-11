@@ -47,10 +47,10 @@
         const own = bound[0] && !claimed.has(bound[0][2]) ? bound[0][2] : '';
         if (own) claimed.add(own);
         return change(p, own && 'c-' + own, x.kind, x.title, x.extra || (bound.length === 1 ? text(p, bound[0][1]) : ''), bound);
-      }).join('') + '</ul>' + (r.items.length ? `<div class="commits"><b>Коммиты: ${r.items.length}</b><ul>${r.items.map(c => row(p, c, claimed)).join('')}</ul></div>` : '');
+      }).join('') + '</ul>' + (r.items.length ? `<details class="commits"><summary>Коммиты: ${r.items.length}</summary><ul>${r.items.map(c => row(p, c, claimed)).join('')}</ul></details>` : '');
     } else {
       list = r.items.length ? `<ul>${r.items.map(c => fromCommit(p, c)).join('')}</ul>` : '';
-      if (list && written && (written.story || written.warn)) list = `<div class="commits"><b>Коммиты: ${r.items.length}</b>${list}</div>`;
+      if (list && written && (written.story || written.warn)) list = `<details class="commits"><summary>Коммиты: ${r.items.length}</summary>${list}</details>`;
     }
     const found = written && written.items.length ? written.counts : r.items.reduce((n, [s]) => { const t = typeOf(s); n[t] = (n[t] || 0) + 1; return n; }, {});
     const chips = Object.keys(TYPES).filter(k => found[k]).map(k => `<span class="kind ${k}">${TYPES[k]} <b>${found[k]}</b></span>`).join('')
@@ -72,7 +72,16 @@
     const newest = latest(p);
     const used = [...new Set(p.rel.slice(0, limit).filter(r => r.v).map(r => channel(r.v)))];
     const chips = used.length > 1 ? '<div class="filters">' + ['', ...used].map((v, i) => `<button type="button" class="${i ? '' : 'on'}" data-stage-filter="${v}">${v || 'Все версии'}</button>`).join('') + '</div>' : '';
-    return (newest ? `<block type="stages">${channel(newest.v)}</block>` : '') + chips + `<div class="log">` + p.rel.slice(0, limit).map(r => release(p, r, r === newest)).join('') + '</div>';
+    let banner = '';
+    const r0 = newest && p.rel.find(r => r.v === newest.v);
+    if (r0) {
+      let w = null; try { w = r0.notes ? window.renderNotes(r0.notes, repo(p), p.docs ? 'changelog' : 'l-' + p.id) : null; } catch (e) { w = null; }
+      const lead = (w && w.lead) || (r0.items.length ? esc(clean(r0.items[0][0])) : '');
+      const stat = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`;
+      banner = `<section class="upban"><div class="upl"><div class="upv"><b>${esc(r0.v)}</b>${stage(r0.v)}<span class="upwhen">${day(r0.date)}</span></div>${lead ? `<p>${lead}</p>` : ''}`
+        + `<div class="upa"><a class="upbtn" href="${repo(p)}/releases/tag/v${esc(r0.v)}" target="_blank" rel="noopener">Скачать ${esc(r0.v)}</a>${r0.prev ? `<a class="upbtn ghost" href="${repo(p)}/compare/${esc(r0.prev)}...v${esc(r0.v)}" target="_blank" rel="noopener">Изменения в коде</a>` : ''}</div></div></section>`;
+    }
+    return banner + '<div class="uph">Все версии</div>' + chips + `<div class="log">` + p.rel.slice(0, limit).map(r => release(p, r, r === newest)).join('') + '</div>';
   }
   const releaseHref = (p, r) => `#/${p.docs ? 'changelog' : 'l-' + p.id}:v-${r.v}`;
 
