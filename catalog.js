@@ -145,13 +145,11 @@
     const page = PAGES.find(x => x.plugin === id && x.title === 'Команды');
     if (page) page.html = `<h2>Собрать команду</h2><block type="command">${esc(source)}</block>` + page.html;
   });
-  const start = PAGES.find(x => x.id === 'start');
-  if (start) start.html += `<h2>Какой вход выбрать</h2><block type="choose">${esc('? Что важнее на вашем сервере?\n- Простота => Хватит [входа по паролю](#/password).\n- Не вводить пароль каждый раз => Включите [вход по IP](#/session).\n- Игроки с лицензией => Настройте [вход по лицензии](#/premium).\n- Защита аккаунтов => Добавьте [2FA из приложения](#/totp).')}</block>`;
 
   window.PLUGINS.filter(p => p.docs).forEach(p => {
     PAGES.push({ id: 'changelog', plugin: p.id, section: 'log', group: 'Обновления', title: 'Журнал обновлений', lead: 'Что менялось в pnAuth, по версиям.', html: changelog(p, 80) });
-    const start = PAGES.find(x => x.id === 'start'), r = latest(p);
-    if (start && r) start.html = `<div class="release"><span class="badge">${window.pluginIcon(p.id)}</span><div><b>${esc(p.id)} ${esc(r.v)}</b><span>${stage(r.v)} ${day(r.date)} · ${esc(p.platform)}</span></div><a class="btn" href="#/changelog">Что нового</a><a class="btn primary" href="${repo(p)}/releases" target="_blank" rel="noopener">Скачать</a></div>` + start.html;
+    const r = latest(p);
+    (window.AFTER_CONTENT = window.AFTER_CONTENT || []).push(() => { const start = PAGES.find(x => x.id === 'start'); if (start && r) start.html = `<div class="release"><span class="badge">${window.pluginIcon(p.id)}</span><div><b>${esc(p.id)} ${esc(r.v)}</b><span>${stage(r.v)} ${day(r.date)} · ${esc(p.platform)}</span></div><a class="btn" href="#/changelog">Что нового</a><a class="btn primary" href="${repo(p)}/releases" target="_blank" rel="noopener">Скачать</a></div>` + start.html; });
   });
 
   document.addEventListener('click', e => {

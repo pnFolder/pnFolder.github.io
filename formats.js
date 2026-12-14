@@ -146,9 +146,13 @@
 
   const FORMATS = { chat, command, menu, choose, compare, faq, stages, slider };
   window.EXTRA_FORMATS.forEach(x => { FORMATS[x.type] = x.make; });
+  window.makeBlock = (type, text) => FORMATS[type](text);
+  /* Блок с ошибкой не ломает страницу: на его месте появляется пояснение, что не так. */
   window.renderFormats = root => root.querySelectorAll('block[type], [data-block]').forEach(node => {
-    const make = FORMATS[node.dataset.block || node.getAttribute('type')];
-    if (make) node.replaceWith(make(node.textContent));
+    const type = node.dataset.block || node.getAttribute('type'), make = FORMATS[type];
+    const fail = text => { const e = document.createElement('div'); e.className = 'callout warn'; e.innerHTML = '<b>Блок «' + esc(type) + '»</b>'; e.append(text); return e; };
+    if (!make) { node.replaceWith(fail('Такого блока нет. Есть: ' + Object.keys(FORMATS).join(', ') + '.')); return; }
+    try { node.replaceWith(make(node.textContent)); } catch (error) { console.error('[блок ' + type + ']', error); node.replaceWith(fail('Не получилось разобрать запись: ' + error.message)); }
   });
 
   /* ---------- страница с примерами ---------- */
@@ -172,6 +176,8 @@
     + `<table><tr><th>Что пишете</th><th>Что получается</th></tr>${RULES.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>`
     + `<div class="log sample">${window.releaseCard({ id: 'pnMarket', docs: false }, SAMPLE, true).replace(/href="#\/l-pnMarket:/g, 'href="#/blocks:')}</div>`;
   const ALL = window.EXTRA_FORMATS.map(x => [x.type, x.name, x.why, x.sample]).concat(SAMPLES);
+  /* Реестр блоков [тип, название, зачем, пример]: по нему сверяется content.js и строится справочник (#/guide). */
+  window.WIDGET_LIST = ALL;
   const card = ([type, name, why, source]) => `<h2 id="f-${type}">${name}</h2><p>${why}</p><div class="code" data-lang="pn-${type}"><pre><code>${esc(source)}</code></pre></div>`
     + `<button type="button" class="btn try" data-try="${type}">Изменить и посмотреть</button><div class="live"><block type="${type}">${esc(source)}</block></div>`;
   const index = `<div class="findex">${ALL.map(([type, name]) => `<button type="button" data-goto="f-${type}">${name}</button>`).join('')}<button type="button" data-goto="h-release">Описание версии</button></div>`;

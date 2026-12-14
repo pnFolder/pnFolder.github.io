@@ -121,6 +121,7 @@
     root.querySelectorAll('msg').forEach(n => n.replaceWith(msg(n)));
     root.querySelectorAll('tg').forEach(n => n.replaceWith(tg(n)));
     root.querySelectorAll('you').forEach(n => n.replaceWith(you(n)));
+    root.querySelectorAll('defaults-files').forEach(n => n.replaceWith(window.makeBlock('files', 'plugins/pnAuth/ | Папка плагина\n' + (() => { const seen = new Set(); return Object.entries(window.PNAUTH_DEFAULTS).sort(([a], [b]) => a.includes('/') - b.includes('/') || a.localeCompare(b)).map(([file, info]) => { const [dir, name] = file.includes('/') ? file.split('/') : ['', file]; const head = dir && !seen.has(dir) ? (seen.add(dir), `  ${dir}/ | Раздел настроек\n`) : ''; return head + (dir ? '    ' : '  ') + name + ' | ' + info.description; }).join('\n'); })())));
     root.querySelectorAll('nick-test').forEach(n => n.replaceWith(nickTest()));
     root.querySelectorAll('.mc .line[data-p]').forEach(x => x.classList.add('hov-src'));
   }
@@ -435,5 +436,6 @@
   document.getElementById('navfold').onclick = () => burger.click();
   document.addEventListener('keydown', e => { if (e.key === '[' && !/INPUT|TEXTAREA/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey) burger.click(); });
   document.addEventListener('click', e => { if (!e.target.closest('aside.nav') || e.target.closest('a')) document.body.classList.remove('menu'); });
-  addEventListener('hashchange', render); render();
+  addEventListener('hashchange', render);
+  (window.CONTENT_READY || Promise.resolve()).then(render);
 })();

@@ -17,6 +17,7 @@
         return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
       })
       .replace(/(^|[\s(])(https:\/\/[^\s<)]+[^\s<).,])/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+      .replace(/\{k ([^\s}]+) ([^\s}]+)\}/g, '<k f="$1" p="$2"></k>')
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/~~([^~]+)~~/g, '<del>$1</del>')
       .replace(/==(?:([ygbrpo]):)?([^=]+)==/g, (_, c, t) => `<mark${c ? ' class="' + c + '"' : ''}>${t}</mark>`)
@@ -118,17 +119,62 @@
       return link ? `<a href="${esc(link)}"${/^https?:/.test(link) ? ' target="_blank" rel="noopener"' : ''}>${inner}</a>` : `<div>${inner}</div>`;
     }).join('') + '</div>';
   }
+  /** «a=1 b="два слова" флаг» -> { a: '1', b: 'два слова', флаг: '' }. */
+  function attrs(text) {
+    const found = {}, re = /([\w\-а-яё]+)(?:=(?:"([^"]*)"|(\S+)))?/gi;
+    let m; while ((m = re.exec(text || ''))) found[m[1]] = m[2] ?? m[3] ?? '';
+    return found;
+  }
+  const attr = obj => Object.entries(obj).map(([k, v]) => ` ${esc(k)}="${esc(v)}"`).join('');
+  const CALLOUTS = { note: ['', 'Заметка'], tip: ['', 'Совет'], info: ['', 'Важно знать'], warn: ['warn', 'Осторожно'], good: ['good', 'Готово'], danger: ['warn', 'Опасно'] };
+  const LEAF = { cfg: ['f', 'p'], msg: ['f', 'p'], tg: ['f', 'p'] };
   const LIST = /^(\s*)([-*+]|\d+\.)\s+(.*)$/;
   const cells = line => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
 
+  /** Куски `::tab Имя` внутри контейнера tabs. */
+  const sections = (lines, marker) => {
+    const parts = []; let cur = null;
+    for (const l of lines) { const m = marker.exec(l); if (m) { cur = { name: m[1].trim(), lines: [] }; parts.push(cur); } else if (cur) cur.lines.push(l); }
+    return parts;
+  };
+  /** Строки «Название | пояснение» из списка. */
+  const items = lines => lines.map(l => l.replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').trim()).filter(Boolean).map(l => l.split(/\s+\|\s+|\s+—\s+/));
+  function container(name, rest, body, ctx) {
+    const text = body.join('\n');
+    if (CALLOUTS[name]) { const [cls, title] = CALLOUTS[name]; return `<div class="callout ${cls}"><b>${inline(rest || title, ctx)}</b>${render(text, ctx)}</div>`; }
+    if (name === 'hint') return `<div class="note">${inline(text.replace(/\n/g, ' '), ctx)}</div>`;
+    if (name === 'hero') {
+      const head = body.find(l => /^#\s/.test(l)) || '', lead = [], buttons = [];
+      body.forEach(l => { if (/^\s*-\s/.test(l)) buttons.push(l.replace(/^\s*-\s+/, '')); else if (l.trim() && l !== head) lead.push(l.trim()); });
+      return `<section class="intro"><h1>${inline(head.replace(/^#\s+/, ''), ctx).split(' / ').join('<br>')}</h1><p>${inline(lead.join(' '), ctx)}</p><div class="btns">`
+        + buttons.map(b => { const [link, mod] = b.split(/\s+\|\s+/), m = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(link); return m ? `<a${mod ? ` class="${esc(mod)}"` : ''} href="${esc(m[2])}">${inline(m[1], ctx)}</a>` : ''; }).join('') + '</div></section>';
+    }
+    if (name === 'mc') {
+      const [title, cls = ''] = rest.split(/\s+\|\s+/);
+      const inner = body.filter(l => l.trim()).map(l => /^#\s/.test(l) ? `<div class="head">${inline(l.slice(2), ctx)}</div>` : /^!\s/.test(l) ? `<div class="note">${inline(l.slice(2), ctx)}</div>` : /^>\s?/.test(l) ? `<you>${inline(l.replace(/^>\s?/, ''), ctx)}</you>` : /^::/.test(l) ? render(l, ctx) : `<div class="line">${inline(l.trim(), ctx)}</div>`).join('');
+      return `<div class="mc"><div class="bar"><span>${esc(title)}</span><i>Minecraft</i></div><div class="scr ${esc(cls)}">${inner}</div></div>`;
+    }
+    if (name === 'tabs') return '<tabs>' + sections(body, /^::tab\s+(.+)$/).map(t => `<tab name="${esc(t.name)}">${render(t.lines.join('\n'), ctx)}</tab>`).join('') + '</tabs>';
+    if (name === 'steps') return render(text, ctx).replace(/^<ol>/, '<ol class="steps">');
+    if (name === 'flow') { const rows = items(body); return '<div class="flow">' + rows.map(([t, d], k) => `<div${'done' in attrs(rest) && k === rows.length - 1 ? ' class="skip"' : ''}><b>${inline(t, ctx)}</b>${inline(d || '', ctx)}</div>`).join('') + '</div>'; }
+    if (name === 'cards') return '<div class="cards">' + items(body).map(([t, d, to]) => { const m = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(t); return `<a class="card" href="${esc(m ? m[2] : to || '#/plugins')}"><b>${inline(m ? m[1] : t, ctx)}</b><span>${inline(d || '', ctx)}</span></a>`; }).join('') + '</div>';
+    return render(text, ctx);
+  }
+
   function render(md, ctx) {
-    const lines = md.split('\n'), out = [];
+    const lines = md.replace(/\r\n?/g, '\n').split('\n'), out = [];
     let i = 0;
     const starts = l => /^(\s*```|#{1,6}\s|>|\s*\||<\/?(details|summary))/.test(l) || LIST.test(l);
     while (i < lines.length) {
       const line = lines[i];
       let m;
       if (!line.trim() || /^\s*(---+|\*\*\*+)\s*$/.test(line)) { i++; continue; }
+      /* Ограждение из четырёх и более кавычек показывает ``` внутри как обычный текст (так в руководстве #/guide). */
+      if ((m = /^(\s*)(`{4,})([^\s`]*)\s*(.*)$/.exec(line))) {
+        const body = [], pad = m[1].length, close = new RegExp('^\\s*`{' + m[2].length + ',}\\s*$');
+        for (i++; i < lines.length && !close.test(lines[i]); i++) body.push(lines[i].slice(Math.min(pad, lines[i].length - lines[i].trimStart().length)));
+        i++; out.push(`<div class="code" data-lang="${esc(m[3] || 'текст')}"><pre><code>${esc(body.join('\n'))}</code></pre></div>`); continue;
+      }
       if ((m = /^(\s*)```(\S*)(.*)$/.exec(line))) {
         const body = [], pad = m[1].length, info = m[3] || '';
         for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) body.push(lines[i].slice(Math.min(pad, lines[i].length - lines[i].trimStart().length)));
@@ -139,6 +185,23 @@
         const attr = k => { const x = new RegExp(k + '="([^"]*)"').exec(info); return x ? ` data-${k}="${esc(x[1])}"` : ''; };
         const hl = /\{([\d,\s-]+)\}/.exec(info), flags = (/\bnonum\b/.test(info) ? ' data-nonum' : '') + (/\bnocopy\b/.test(info) ? ' data-nocopy' : '');
         out.push(`<div class="code" data-lang="${esc(m[2] || 'текст')}"${attr('title')}${attr('tab')}${hl ? ` data-hl="${esc(hl[1])}"` : ''}${flags}><pre><code>${esc(body.join('\n'))}</code></pre></div>`);
+        continue;
+      }
+      if (/^::nick-test\s*$/.test(line)) { out.push('<nick-test></nick-test>'); i++; continue; }
+      if (/^::files\s*$/.test(line)) { out.push('<defaults-files></defaults-files>'); i++; continue; }
+      if ((m = /^::(cfg|msg|tg)\s+(\S+)\s+(\S+)(.*)$/.exec(line))) {
+        const [f, p] = LEAF[m[1]], extra = attrs(m[4]);
+        out.push(`<${m[1]} ${f}="${esc(m[2])}" ${p}="${esc(m[3])}"${attr(extra)}></${m[1]}>`); i++; continue;
+      }
+      if ((m = /^:::\s*([\w-]+)\s*(.*)$/.exec(line))) {
+        const body = []; let depth = 1;
+        for (i++; i < lines.length; i++) {
+          if (/^:::\s*[\w-]+/.test(lines[i])) depth++;
+          else if (/^:::\s*$/.test(lines[i]) && --depth === 0) break;
+          body.push(lines[i]);
+        }
+        i++;
+        out.push(container(m[1], m[2].trim(), body, ctx));
         continue;
       }
       if ((m = /^(#{1,6})\s+(.*)$/.exec(line))) { const n = Math.min(Math.max(m[1].length, 2), 4); out.push(`<h${n}>${inline(m[2], ctx)}</h${n}>`); i++; continue; }

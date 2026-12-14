@@ -1,0 +1,18 @@
+{
+  "pages": [
+    "guide.md",
+    "pnAuth/start.md",
+    "pnAuth/install.md",
+    "pnAuth/password.md",
+    "pnAuth/screen.md",
+    "pnAuth/session.md",
+    "pnAuth/premium.md",
+    "pnAuth/totp.md",
+    "pnAuth/messengers.md",
+    "pnAuth/protection.md",
+    "pnAuth/limbo.md",
+    "pnAuth/network.md",
+    "pnAuth/migrate.md",
+    "pnAuth/commands.md"
+  ]
+}
