@@ -14,5 +14,10 @@
     "pnAuth/network.md",
     "pnAuth/migrate.md",
     "pnAuth/commands.md"
+  ],
+  "notes": [
+    "pnAuth/2.0.0.md",
+    "pnNpcs/1.0.0.md",
+    "pnNpcs/1.0.1.md"
   ]
 }

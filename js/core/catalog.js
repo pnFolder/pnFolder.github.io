@@ -67,6 +67,7 @@
       + `<div class="vbody"${newest ? '' : ' hidden'}>${body}</div></section>`;
   }
   window.releaseCard = release;
+  window.CatalogApi = { release, latest, repo, channel, stage, day: x => day(x) };
   function changelog(p, limit) {
     if (!p.rel.length) return '<p>Журнал ведётся заново: здесь появится следующая версия.</p>';
     const newest = latest(p);
@@ -105,10 +106,10 @@
   const feed = () => '<div class="feed">' + window.PLUGINS.filter(p => p.rel.some(r => r.v)).sort((a, b) => latest(b).date.localeCompare(latest(a).date)).slice(0, 6)
     .map(p => { const r = latest(p); return `<a href="${esc(releaseHref(p, r))}"><b>${esc(p.id)}</b><code>${esc(r.v)}</code><span>${esc(r.items.length ? clean(r.items[0][0]) : (r.notes || '').split('\n')[0])}</span><time datetime="${r.date}">${day(r.date)}</time></a>`; }).join('') + '</div>';
   PAGES.push({ id: 'plugins', plugin: null, section: 'home', group: 'Каталог', title: 'Плагины', lead: 'Каталог плагинов pnFolder и свежие выпуски.', hero: true,
-    html: `<div class="hero"><h1>Плагины pnFolder<br><span>для серверов Minecraft</span></h1><p class="lead">Вход, кланы, аукцион, кейсы и модерация на одной общей библиотеке. Выберите плагин: что умеет, как поставить и что нового.</p>`
+    get html() { return `<div class="hero"><h1>Плагины pnFolder<br><span>для серверов Minecraft</span></h1><p class="lead">Вход, кланы, аукцион, кейсы и модерация на одной общей библиотеке. Выберите плагин: что умеет, как поставить и что нового.</p>`
       + `<button type="button" class="herofind" data-find>Найти настройку или команду<kbd>Ctrl K</kbd></button></div>`
       + `<div class="filters">${filters}</div><div class="pgrid two">${featured.map(p => card(p, true)).join('')}</div><div class="pgrid">${rest.map(p => card(p)).join('')}</div>`
-      + `<h2>Свежие выпуски</h2>${feed()}<p class="foot"><a href="#/blocks">Наглядные блоки для документации</a></p>` });
+      + `<h2>Свежие выпуски</h2>${feed()}<p class="foot"><a href="#/guide">Как писать страницы</a> · <a href="#/syntax">Все расширения Markdown</a> · <a href="#/blocks">Наглядные блоки</a> · <a href="#/ai">Правила для нейросети</a></p>`; } });
 
   /* ---------- страницы плагинов из README ---------- */
   const SKIP = /^(сборка|build|лицензия|поддержка|документация)$/i;
@@ -134,7 +135,7 @@
     PAGES.push({ id: 'p-' + p.id, plugin: p.id, section: 'docs', group: p.id, nav: 'Обзор', title: p.id, lead: p.text, hero: true,
       html: head(p) + (cards ? `<h2>Разделы</h2><div class="cards">${cards}</div>` : '') + (first ? `<h2>${esc(first.title)}</h2>${page(first)}` : md(intro.body).innerHTML) });
     sections.forEach((s, i) => PAGES.push({ id: `d-${p.id}-${i}`, plugin: p.id, section: 'docs', group: 'Документация', title: s.title, lead: '', html: page(s) }));
-    PAGES.push({ id: 'l-' + p.id, plugin: p.id, section: 'log', group: 'История', nav: 'Обновления', title: 'Обновления ' + p.id, lead: 'Что менялось, по версиям.', html: changelog(p, 25) });
+    PAGES.push({ id: 'l-' + p.id, plugin: p.id, section: 'log', group: 'История', nav: 'Обновления', title: 'Обновления ' + p.id, lead: 'Что менялось, по версиям.', get html() { return changelog(p, 25); } });
   });
 
   const BUILDERS = {
@@ -147,7 +148,7 @@
   });
 
   window.PLUGINS.filter(p => p.docs).forEach(p => {
-    PAGES.push({ id: 'changelog', plugin: p.id, section: 'log', group: 'Обновления', title: 'Журнал обновлений', lead: 'Что менялось в pnAuth, по версиям.', html: changelog(p, 80) });
+    PAGES.push({ id: 'changelog', plugin: p.id, section: 'log', group: 'Обновления', title: 'Журнал обновлений', lead: 'Что менялось в pnAuth, по версиям.', get html() { return changelog(p, 80); } });
     const r = latest(p);
     (window.AFTER_CONTENT = window.AFTER_CONTENT || []).push(() => { const start = PAGES.find(x => x.id === 'start'); if (start && r) start.html = `<div class="release"><span class="badge">${window.pluginIcon(p.id)}</span><div><b>${esc(p.id)} ${esc(r.v)}</b><span>${stage(r.v)} ${day(r.date)} · ${esc(p.platform)}</span></div><a class="btn" href="#/changelog">Что нового</a><a class="btn primary" href="${repo(p)}/releases" target="_blank" rel="noopener">Скачать</a></div>` + start.html; });
   });

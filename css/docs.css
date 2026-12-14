@@ -841,7 +841,7 @@ details.ngrp.sub { margin:2px 0; } details.ngrp.sub > summary { padding:6px 10px
 /* ===== баннер: темнее, текст сверху, цифры отдельной полосой снизу ===== */
 
 /* ===== цифры: шрифт Chakra Petch подставляется только вместо цифр, буквы остаются прежними ===== */
-@font-face { font-family:"PxNum"; font-weight:400 700; font-display:swap; src:url(fonts/chakra.woff2) format("woff2"); unicode-range:U+0030-0039; size-adjust:104%; }
+@font-face { font-family:"PxNum"; font-weight:400 700; font-display:swap; src:url(../fonts/chakra.woff2) format("woff2"); unicode-range:U+0030-0039; size-adjust:104%; }
 :root { --num:"PxNum",ui-monospace,Consolas,monospace; }
 body, button, input, select, textarea { font-family:var(--sans); }
 code, pre, kbd, samp { font-family:var(--mono); }

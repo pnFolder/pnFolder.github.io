@@ -1,0 +1,65 @@
+/* Расширения Markdown (js/core/extensions.js, js/core/releases.js). Нейтральный стиль, один акцент: цвета берутся из docs.css. */
+
+/* ---------- раскладка ---------- */
+.cols { display:grid; grid-template-columns:var(--cols, 1fr 1fr); gap:20px; margin:18px 0; align-items:start; }
+.cols > .col { min-width:0; } .cols > .col > :first-child { margin-top:0; } .cols > .col > :last-child { margin-bottom:0; }
+@media (max-width:760px) { .cols { grid-template-columns:1fr; gap:6px; } }
+.tcols { column-count:var(--n, 2); column-gap:32px; column-rule:1px solid var(--line); margin:16px 0; }
+.tcols > * { break-inside:avoid-column; } .tcols > :first-child { margin-top:0; }
+@media (max-width:760px) { .tcols { column-count:1; } }
+.side { box-sizing:border-box; width:min(320px, 42%); margin:6px 0 14px; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:var(--bg2); color:var(--dim); font-size:14px; }
+.side.right { float:right; margin-left:22px; } .side.left { float:left; margin-right:22px; }
+.side > b { display:block; margin-bottom:4px; color:var(--ink); } .side > :last-child { margin-bottom:0; }
+article h2, article h3 { clear:both; }
+@media (max-width:760px) { .side, .side.right, .side.left { float:none; width:auto; margin:14px 0; } }
+.al-center { text-align:center; } .al-right { text-align:right; } .al-justify { text-align:justify; hyphens:auto; }
+
+/* ---------- оформление ---------- */
+.pbox { margin:18px 0; padding:14px 16px; border:1px solid var(--line); border-radius:10px; background:var(--bg2); }
+.pbox > b { display:block; margin-bottom:6px; color:var(--ink); } .pbox > :last-child { margin-bottom:0; }
+.pbox.y { border-color:#d4a72c66; background:color-mix(in srgb, #d4a72c 8%, var(--bg2)); } .pbox.g { border-color:#3fb95066; background:color-mix(in srgb, #3fb950 8%, var(--bg2)); }
+.pbox.b { border-color:#4493f866; background:color-mix(in srgb, #4493f8 8%, var(--bg2)); } .pbox.r { border-color:#f8514966; background:color-mix(in srgb, #f85149 8%, var(--bg2)); }
+.pbox.p { border-color:#ab7df866; background:color-mix(in srgb, #ab7df8 8%, var(--bg2)); } .pbox.o { border-color:#f0883e66; background:color-mix(in srgb, #f0883e 8%, var(--bg2)); }
+.pquote { margin:20px 0; padding:4px 0 4px 18px; border-left:3px solid var(--accent); color:var(--dim); font-size:1.05em; }
+.pquote > :first-child { margin-top:0; } .pquote cite { display:block; margin-top:6px; color:var(--faint); font-size:13px; font-style:normal; } .pquote cite::before { content:"— "; }
+.badges { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; }
+.btnrow { display:flex; flex-wrap:wrap; gap:10px; margin:18px 0; }
+
+/* ---------- шрифты ---------- */
+.fx { font-size:var(--fs, inherit); } span.fx { font-size:inherit; }
+.f-sans { font-family:"Geist", system-ui, sans-serif; }
+.f-serif { font-family:"Lora", Georgia, "Times New Roman", serif; }
+.f-mono { font-family:"Geist Mono", ui-monospace, Consolas, monospace; }
+.f-display { font-family:"Unbounded", "Geist", sans-serif; letter-spacing:-.01em; }
+.f-hand { font-family:"Caveat", "Segoe Script", cursive; font-size:calc(var(--fs, 1em) * 1.15); }
+.f-round { font-family:"Nunito", "Geist", sans-serif; }
+.f-slab { font-family:"Roboto Slab", Rockwell, serif; }
+.fx > :first-child { margin-top:0; } .fx > :last-child { margin-bottom:0; }
+
+/* ---------- сворачиваемое ---------- */
+.fold { margin:10px 0; border:1px solid var(--line); border-radius:10px; background:var(--bg2); }
+.fold > summary { padding:11px 14px; color:var(--ink); font-weight:500; cursor:pointer; list-style:none; display:flex; align-items:center; gap:8px; }
+.fold > summary::-webkit-details-marker { display:none; }
+.fold > summary::before { content:""; width:7px; height:7px; border-right:2px solid var(--faint); border-bottom:2px solid var(--faint); transform:rotate(-45deg); transition:transform .15s; }
+.fold[open] > summary::before { transform:rotate(45deg); }
+.fold > div { padding:0 14px 6px; color:var(--dim); } .fold > div > :first-child { margin-top:0; }
+.accordion .fold { margin:0; border-radius:0; border-top-width:0; } .accordion .fold:first-child { border-top-width:1px; border-radius:10px 10px 0 0; } .accordion .fold:last-child { border-radius:0 0 10px 10px; }
+
+/* ---------- списки ---------- */
+.tl { position:relative; margin:20px 0; padding:0; list-style:none; }
+.tl::before { content:""; position:absolute; left:6px; top:6px; bottom:6px; width:2px; background:var(--line); }
+.tl > li { position:relative; display:grid; gap:2px; padding:0 0 18px 28px; }
+.tl > li::before { content:""; position:absolute; left:0; top:5px; width:10px; height:10px; border:2px solid var(--accent); border-radius:50%; background:var(--bg); }
+.tl time { color:var(--faint); font:12.5px var(--mono); } .tl b { color:var(--ink); } .tl span { color:var(--dim); font-size:14.5px; }
+.kvs { margin:16px 0; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.kvs > div { display:grid; grid-template-columns:minmax(120px, 32%) 1fr; gap:16px; padding:10px 14px; } .kvs > div + div { border-top:1px solid var(--line); }
+.kvs dt { color:var(--dim); } .kvs dd { margin:0; color:var(--ink); }
+@media (max-width:560px) { .kvs > div { grid-template-columns:1fr; gap:2px; } }
+
+/* ---------- примеры на #/syntax и релизы ---------- */
+.xlive { margin:6px 0 26px; padding:14px 16px; border:1px dashed var(--line2, var(--line)); border-radius:10px; }
+.xlive > :first-child { margin-top:0; } .xlive > :last-child { margin-bottom:0; } .xlive::after { content:""; display:block; clear:both; }
+.relbox { margin:16px 0; }
+.relbox .rl { display:grid; grid-template-columns:auto 1fr auto; gap:6px 14px; align-items:baseline; padding:11px 0; border-top:1px solid var(--line); }
+.relbox .rl:first-child { border-top:0; } .relbox .rl a.v { color:var(--ink); font-weight:600; } .relbox .rl .t { color:var(--dim); font-size:14.5px; } .relbox .rl time { color:var(--faint); font:12.5px var(--mono); }
+.relbox .live { margin-top:6px; color:var(--faint); font-size:12.5px; }

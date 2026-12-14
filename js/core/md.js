@@ -17,6 +17,7 @@
         return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
       })
       .replace(/(^|[\s(])(https:\/\/[^\s<)]+[^\s<).,])/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+      .replace(/\{font=([a-z]+) ([^}]+)\}/g, '<span class="fx f-$1">$2</span>')
       .replace(/\{k ([^\s}]+) ([^\s}]+)\}/g, '<k f="$1" p="$2"></k>')
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/~~([^~]+)~~/g, '<del>$1</del>')
@@ -141,6 +142,9 @@
   const items = lines => lines.map(l => l.replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').trim()).filter(Boolean).map(l => l.split(/\s+\|\s+|\s+—\s+/));
   function container(name, rest, body, ctx) {
     const text = body.join('\n');
+    /* Расширения из extensions.js и releases.js: window.MdExt.containers[имя](x). */
+    const ext = window.MdExt && window.MdExt.containers[name];
+    if (ext) return ext({ name, rest, body, text, ctx, render: t => render(t, ctx), inline: t => inline(t, ctx), esc, attrs, items, sections });
     if (CALLOUTS[name]) { const [cls, title] = CALLOUTS[name]; return `<div class="callout ${cls}"><b>${inline(rest || title, ctx)}</b>${render(text, ctx)}</div>`; }
     if (name === 'hint') return `<div class="note">${inline(text.replace(/\n/g, ' '), ctx)}</div>`;
     if (name === 'hero') {
@@ -246,5 +250,5 @@
     }
     return out.join('');
   }
-  window.Markdown = { render };
+  window.Markdown = { render, api: { inline, esc, attrs, items, sections } };
 })();

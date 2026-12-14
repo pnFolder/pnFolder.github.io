@@ -27,11 +27,13 @@
     issues.forEach(x => console.warn(`[content] ${file}: ${x}`));
     return issues;
   }
+  window.ContentFront = parse;
   window.CONTENT_ISSUES = [];
   window.CONTENT_READY = (async () => {
     let manifest;
-    const hooks = () => (window.AFTER_CONTENT || []).forEach(fn => fn());
-    try { const r = await fetch('content/manifest.json', { cache: 'no-cache' }); if (!r.ok) { hooks(); return; } manifest = await r.json(); } catch (e) { hooks(); return; }
+    const hooks = () => Promise.all((window.AFTER_CONTENT || []).map(fn => fn()));
+    try { const r = await fetch('content/manifest.json', { cache: 'no-cache' }); if (!r.ok) { await hooks(); return; } manifest = await r.json(); } catch (e) { await hooks(); return; }
+    window.CONTENT_MANIFEST = manifest;
     const files = manifest.pages || [];
     const texts = await Promise.all(files.map(f => fetch('content/' + f, { cache: 'no-cache' }).then(r => r.ok ? r.text() : null).catch(() => null)));
     texts.forEach((text, i) => {
@@ -53,6 +55,6 @@
       const before = PAGES.findIndex(p => (p.plugin === undefined ? 'pnAuth' : p.plugin) === plugin && kind(p) !== page.section);
       if (page.section === 'docs' && before >= 0) PAGES.splice(before, 0, page); else PAGES.push(page);
     });
-    hooks();
+    await hooks();
   })();
 })();
