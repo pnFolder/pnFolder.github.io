@@ -105,8 +105,8 @@
   const filters = [['', 'Все'], ['Paper', 'Серверные'], ['Velocity', 'Для прокси']].map(([v, name], i) => `<button type="button" class="${i ? '' : 'on'}" data-filter="${v}">${name}</button>`).join('');
   const feed = () => '<div class="feed">' + window.PLUGINS.filter(p => p.rel.some(r => r.v)).sort((a, b) => latest(b).date.localeCompare(latest(a).date)).slice(0, 6)
     .map(p => { const r = latest(p); return `<a href="${esc(releaseHref(p, r))}"><b>${esc(p.id)}</b><code>${esc(r.v)}</code><span>${esc(r.items.length ? clean(r.items[0][0]) : (r.notes || '').split('\n')[0])}</span><time datetime="${r.date}">${day(r.date)}</time></a>`; }).join('') + '</div>';
-  PAGES.push({ id: 'plugins', plugin: null, section: 'home', group: 'Каталог', title: 'Плагины', lead: 'Каталог плагинов pnFolder и свежие выпуски.', hero: true,
-    get html() { return `<div class="hero"><h1>Плагины pnFolder<br><span>для серверов Minecraft</span></h1><p class="lead">Вход, кланы, аукцион, кейсы и модерация на одной общей библиотеке. Выберите плагин: что умеет, как поставить и что нового.</p>`
+  PAGES.push({ id: 'plugins', plugin: null, section: 'home', group: 'Каталог', title: 'Плагины', lead: window.Brand.text('Каталог плагинов {brand} и свежие выпуски.'), hero: true,
+    get html() { return `<div class="hero"><h1>Плагины ${window.Brand.name}<br><span>для серверов Minecraft</span></h1><p class="lead">Вход, кланы, аукцион, кейсы и модерация на одной общей библиотеке. Выберите плагин: что умеет, как поставить и что нового.</p>`
       + `<button type="button" class="herofind" data-find>Найти настройку или команду<kbd>Ctrl K</kbd></button></div>`
       + `<div class="filters">${filters}</div><div class="pgrid two">${featured.map(p => card(p, true)).join('')}</div><div class="pgrid">${rest.map(p => card(p)).join('')}</div>`
       + `<h2>Свежие выпуски</h2>${feed()}<p class="foot"><a href="#/guide">Как писать страницы</a> · <a href="#/syntax">Все расширения Markdown</a> · <a href="#/blocks">Наглядные блоки</a> · <a href="#/ai">Правила для нейросети</a></p>`; } });

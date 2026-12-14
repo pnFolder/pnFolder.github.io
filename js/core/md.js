@@ -17,6 +17,7 @@
         return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
       })
       .replace(/(^|[\s(])(https:\/\/[^\s<)]+[^\s<).,])/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
+      .replace(/\{brand(?:\.(tagline|description))?\}/g, (_, k) => (window.Brand ? (k ? window.Brand[k] : window.Brand.name) : '{brand}'))
       .replace(/\{font=([a-z]+) ([^}]+)\}/g, '<span class="fx f-$1">$2</span>')
       .replace(/\{k ([^\s}]+) ([^\s}]+)\}/g, '<k f="$1" p="$2"></k>')
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')

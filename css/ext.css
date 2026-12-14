@@ -63,3 +63,6 @@ article h2, article h3 { clear:both; }
 .relbox .rl { display:grid; grid-template-columns:auto 1fr auto; gap:6px 14px; align-items:baseline; padding:11px 0; border-top:1px solid var(--line); }
 .relbox .rl:first-child { border-top:0; } .relbox .rl a.v { color:var(--ink); font-weight:600; } .relbox .rl .t { color:var(--dim); font-size:14.5px; } .relbox .rl time { color:var(--faint); font:12.5px var(--mono); }
 .relbox .live { margin-top:6px; color:var(--faint); font-size:12.5px; }
+
+/* Логотип в шапке, если у бренда задана картинка. */
+.logo .logoimg { width:24px; height:24px; border-radius:6px; object-fit:cover; }
