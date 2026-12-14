@@ -869,3 +869,6 @@ aside.toc .tg { margin:14px 0 4px 12px; color:var(--dim); font:600 11px/1.2 var(
 aside.toc .tg:first-of-type { margin-top:8px; }
 /* текст последней версии уже в карточке сверху, в ленте его не повторяем */
 .log section.newest .vlead { display:none; }
+
+/* Оглавление справа: у выбранной версии дата подсвечивается вместе с названием. */
+aside.toc a.dated.on small, aside.toc a.dated:hover small { color:var(--ink); font-weight:500; }
